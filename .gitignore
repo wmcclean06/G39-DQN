@@ -2,6 +2,9 @@
 .gradle/
 build/
 
+#Python
+.venv
+
 # Frontend (Node / Vite)
 frontend/node_modules/
 frontend/dist/
