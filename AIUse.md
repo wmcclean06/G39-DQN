@@ -1,0 +1,8 @@
+Prompt 1:
+    Give me a fix for this code which will show me an AI running that is just using random actions
+    Keep the code as close to the original DQN paper as possible and the current version of the code
+    Give me a link to the original paper also 
+
+The issue with the three-year-old code seemed to be that I had to change render mode to human
+I also asked that it give me a link to the original paper 
+
