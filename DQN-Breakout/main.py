@@ -5,6 +5,7 @@ from PIL import Image
 import torch
 from breakout import *
 from model import AtariNet
+from agent import Agent
 
 #``` PowerShell
 # py -3.12 -m venv .venv
@@ -59,21 +60,13 @@ model = model.to(device)
 
 model.load_the_model()
 
-model.eval()                                # important for Dropout
-with torch.no_grad():
-    q_values = model.forward(state)
-print(q_values)
-
-
-for ep in range(NUM_EPISODES):
-    state, info = environment.reset()
-    total_reward = 0
-    done = False
-    while not done:
-        action = environment.action_space.sample()          # <-- random policy
-        observation, reward, terminated, truncated, info = environment.step(action)
-        total_reward += reward
-        done = terminated or truncated
-    print(f"Episode {ep + 1}/{NUM_EPISODES} finished. Total reward: {total_reward}")
+agent = Agent(model=model,
+              device=device,
+              epsilon=1.0,
+              num_actions_warmup=10000,
+              num_actions=4,
+              learning_rate=0.00001,
+              memory_capacity=1000000,
+              batch_size=64)
 
 environment.close()
