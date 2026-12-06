@@ -40,12 +40,16 @@ class DQNBreakout(gym.Wrapper):
             screen_size=84,
             grayscale_obs=True,
             scale_obs=False,
-            terminal_on_life_loss=True    # <-- handles life-loss terminal signal
         )
         env = gym.wrappers.FrameStackObservation(env, stack_size=4)  # stack last 4 frames
         super().__init__(env)
+
+        #This is arbitrary you can make it bigger or smaller, but the paper they are building off mentions this number
+        self.image_shape = (84,84)
+
         self.frame_skip = frame_skip
-        self.frame_buffer = collections.deque(maxlen=2)   # last 2 frames for max-pool
+        self.frame_buffer = collections.deque(maxlen=2) # last 2 frames for max-pool
+        self.lives = env.unwrapped.ale.lives()
 
     def reset(self, **kwargs):
         self.frame_buffer.clear()
@@ -65,11 +69,48 @@ class DQNBreakout(gym.Wrapper):
             # terminated: indicates the episode has truly ended (e.g., the agent died, won, etc.)
             # truncated: indicates the episode was forcibly interrupted due to a time limit or other external
             done = terminated or truncated
+
             total_reward += reward
+
+            current_lives = info.get("lives", self.lives)
+
+
+            # The number 1 was chosen as it would mean that losing a life is the same as a single score
+            if current_lives < self.lives:
+                total_reward = total_reward-1
+                self.lives = current_lives
+
+            print(f"lives: {current_lives} Total reward: {total_reward}")
+
             self.frame_buffer.append(observation)
             if done:
                 break
 
         #Max over the last 2 frames to remove Atari flickering (DQN paper, section 3).
         max_frame = np.max(np.stack(self.frame_buffer), axis=0)
+        max_frame = self.process_observation(max_frame)
+        max_frame = max_frame.to(self.device)
+
+        total_reward = torch.tensor(total_reward).view(1,-1).float()
+        total_reward = total_reward.to(self.device)
+
+        done = torch.tensor(done).view(1,-1).float()
+        done = done.to(self.device)
+
+
         return max_frame, total_reward, terminated, truncated, info
+
+    def process_observation(self, observation):
+
+        img = Image.fromarray(observation)
+        img = img.resize(self.image_shape)
+        img = img.convert("L")
+        img = np.array(img)
+        img = torch.from_numpy(img).float()
+        img = img.unsqueeze(0) #This is done poorly and there is probably a better way of doing it
+        img = img.unsqueeze(0)
+        img = img / 255 # This is to make all of the values between 0 and 1
+
+        img = img.to(self.device)
+
+        return img
