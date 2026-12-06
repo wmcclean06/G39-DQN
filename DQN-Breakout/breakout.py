@@ -38,23 +38,28 @@ class DQNBreakout(gym.Wrapper):
             env,
             frame_skip=1,                 # <-- FIX: no skipping here; the wrapper does it
             screen_size=84,
-            grayscale_obs=True,
             scale_obs=False,
         )
-        env = gym.wrappers.FrameStackObservation(env, stack_size=4)  # stack last 4 frames
+
         super().__init__(env)
 
         #This is arbitrary you can make it bigger or smaller, but the paper they are building off mentions this number
         self.image_shape = (84,84)
+
+        self.device = device
 
         self.frame_skip = frame_skip
         self.frame_buffer = collections.deque(maxlen=2) # last 2 frames for max-pool
         self.lives = env.unwrapped.ale.lives()
 
     def reset(self, **kwargs):
+        #This is us clearing the frame buffer so we start on a blank slate
         self.frame_buffer.clear()
+        #This is reseting all the variables we need from the environment so we don't remember something from the previous ep
         obs, info = self.env.reset(**kwargs)
         self.frame_buffer.append(obs)
+        #This is reseting lives
+        self.lives = self.env.unwrapped.ale.lives()
         return obs, info
 
     def step(self, action):
@@ -72,7 +77,7 @@ class DQNBreakout(gym.Wrapper):
 
             total_reward += reward
 
-            current_lives = info.get("lives", self.lives)
+            current_lives = self.env.unwrapped.ale.lives()
 
 
             # The number 1 was chosen as it would mean that losing a life is the same as a single score
@@ -104,7 +109,7 @@ class DQNBreakout(gym.Wrapper):
 
         img = Image.fromarray(observation)
         img = img.resize(self.image_shape)
-        img = img.convert("L")
+        img = img.convert("L") # This is now handling the greyscale
         img = np.array(img)
         img = torch.from_numpy(img).float()
         img = img.unsqueeze(0) #This is done poorly and there is probably a better way of doing it
