@@ -12,3 +12,7 @@ Prompt 2:
     The second minor bug was not using the device parameter
 
 These issues were fixed and this is now included in the commit
+
+Prompt 3:
+    I gave deepseek the stacktrace and the files after episode 3 
+The two issues it found was one that reset wasn't processing the frames and that seemingly there was an issue with x in model not being a tensor and the final one was that the value I was trying to print was actually two values

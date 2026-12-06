@@ -57,10 +57,14 @@ class DQNBreakout(gym.Wrapper):
         self.frame_buffer.clear()
         #This is reseting all the variables we need from the environment so we don't remember something from the previous ep
         obs, info = self.env.reset(**kwargs)
-        self.frame_buffer.append(obs)
+        # fill the buffer so max-pool over 2 frames works on the very first step
+        for _ in range(self.frame_buffer.maxlen):
+            self.frame_buffer.append(obs)
         #This is reseting lives
         self.lives = self.env.unwrapped.ale.lives()
-        return obs, info
+        #This is now processing the observation so the frame buffer is the same as the one output by step
+        processed = self.process_observation(np.max(np.stack(self.frame_buffer), axis=0))
+        return processed, info
 
     def step(self, action):
         total_reward = 0

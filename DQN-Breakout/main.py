@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image
 import torch
 from breakout import *
+from model import AtariNet
 
 #``` PowerShell
 # py -3.12 -m venv .venv
@@ -49,6 +50,20 @@ environment = DQNBreakout(device=device, render_mode='human')
 #(handled inside DQNBreakout.step), exactly as a DQN agent would act, just with a
 #random policy instead of a learned one.
 NUM_EPISODES = 5
+
+state, info = environment.reset()
+
+model = AtariNet(num_actions=4)
+
+model = model.to(device)
+
+model.load_the_model()
+
+model.eval()                                # important for Dropout
+with torch.no_grad():
+    q_values = model.forward(state)
+print(q_values)
+
 
 for ep in range(NUM_EPISODES):
     state, info = environment.reset()
