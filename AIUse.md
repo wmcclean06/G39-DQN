@@ -6,3 +6,9 @@ Prompt 1:
 The issue with the three-year-old code seemed to be that I had to change render mode to human
 I also asked that it give me a link to the original paper 
 
+Prompt 2:
+    I gave it the stacktrace from after episode 2 with the file for breakout
+    The AI said the issue was with the framestackobservationa as we were now handling that
+    The second minor bug was not using the device parameter
+
+These issues were fixed and this is now included in the commit
