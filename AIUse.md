@@ -28,3 +28,8 @@ It did this without an error
 Prompt 6:
     I asked deepseek by handing it the method what I was doing wrong for the test method
 It then gave me code which would run and the test.py lets you look at the model and how it actually runs
+
+Prompt 7:
+    "I want to take the code currently in the repo for breakout and both move it into the main jupyter notebook and also adapt it to space invaders. If there are any issues which would make the notebook unable to run or improvements you would suggest then apply those also. Any code changes should be commented in an informative manner. My goal is to obtain results for our final report."
+    This produced a notebook which I made a new branch for, that had many changes and additions which needed to be reviewed.
+    We then discussed using this as a comparison to the other two notebook implementations to see which one would perform the best.
