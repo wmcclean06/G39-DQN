@@ -72,7 +72,7 @@ class Agent:
         print(f"Epsilon decay is {self.epsilon_decay}")
 
     def get_action(self, state):
-        # Defensive: if a (obs, info) tuple slipped through, just take the obs.
+        #Defensive: if a (obs, info) tuple slipped through, just take the obs.
         if isinstance(state, (tuple, list)):
             state = state[0]
 
@@ -85,7 +85,12 @@ class Agent:
     def train(self, env, epochs):
         stats = {'Returns': [], 'AvgReturn': [], 'EpsilonCheckpoint': []}
         plotter = LivePlot()
+
+        #Record the wall-clock start time so we can report how long training has been running.
+        train_start_time = time.time()
+
         for epoch in range(1,epochs+1):
+            #Gymnasium's reset() returns (observation, info), so we unpack it here.
             state, info = env.reset()
             done = False
             ep_return = 0
@@ -100,6 +105,7 @@ class Agent:
 
                 next_state, reward, terminated, truncated, info = env.step(action)
                 done = terminated or truncated
+                #done must be a tensor so ReplayMemory.sample can torch.cat it later.
                 done = torch.tensor(done, dtype=torch.float32).view(1, -1).to(self.device)
 
                 self.memory.insert([state, action, reward, done, next_state])
@@ -141,11 +147,24 @@ class Agent:
                 #This was useful to know from the authors experience
                 stats['EpsilonCheckpoint'].append(self.epsilon)
 
+                #How much wall-clock time has passed since the start of training.
+                elapsed = time.time() - train_start_time
+                #Format as H:MM:SS so it is easy to read at a glance.
+                elapsed_str = time.strftime("%H:%M:%S", time.gmtime(elapsed))
+
                 #For the first 100 return the stats from that episode after the first 100 return the average
                 if(len(stats['Returns'])) >100:
-                    print(f"Epoch: {epoch} - Average Return: {np.mean(stats['Returns'][-100:])} - Epsilon: {self.epsilon}")
+                    print(
+                        f"Epoch: {epoch} - "
+                        f"Average Return: {np.mean(stats['Returns'][-100:])} - "
+                        f"Epsilon: {self.epsilon} - "
+                        f"Elapsed: {elapsed_str} ({elapsed:.1f}s)")
                 else:
-                    print(f"Epoch: {epoch} - Episode Return: {np.mean(stats['Returns'][-1:])} - Epsilon: {self.epsilon}")
+                    print(
+                        f"Epoch: {epoch} - "
+                        f"Episode Return: {np.mean(stats['Returns'][-1:])} - "
+                        f"Epsilon: {self.epsilon} - "
+                        f"Elapsed: {elapsed_str} ({elapsed:.1f}s)")
 
             if epoch % 100 == 0:
                 self.target_model.load_state_dict(self.model.state_dict())
@@ -158,6 +177,7 @@ class Agent:
         return stats
 
     def test(self, env):
+        #Gymnasium's reset() returns (observation, info), so we unpack it here.
         state, info = env.reset()
         done = False
         for _ in range(1000):

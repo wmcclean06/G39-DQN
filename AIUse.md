@@ -20,3 +20,7 @@ The two issues it found was one that reset wasn't processing the frames and that
 Prompt 4:
     I gave glm, z AI the stacktrace and the files after episode 6 halfway through
 The two issues it found were with how the state was used and with the num of actions having a bug that I don't fully understand but there are now a number of checks to make sure it is a sane number so from 1-4
+
+Prompt 5:
+    I asked glm, z AI to update the agent code to include the time elapsed in the epochs
+It did this without an error
