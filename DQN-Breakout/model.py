@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 import numpy as np
+import os
 
 class AtariNet(nn.Module):
     #num_actions could be hardcoded but allowing it to change makes it easier to change for different games
@@ -63,6 +64,8 @@ class AtariNet(nn.Module):
         return output
 
     def save_the_model(self,weights_filename="models/latest_weights.pt"):
+        if not os.path.exists("models"):
+            os.mkdir("models")
         torch.save(self.state_dict(),weights_filename)
 
     def load_the_model(self,weights_filename="models/latest_weights.pt"):

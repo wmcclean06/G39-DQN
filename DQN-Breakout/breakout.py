@@ -89,8 +89,6 @@ class DQNBreakout(gym.Wrapper):
                 total_reward = total_reward-1
                 self.lives = current_lives
 
-            print(f"lives: {current_lives} Total reward: {total_reward}")
-
             self.frame_buffer.append(observation)
             if done:
                 break
@@ -102,10 +100,6 @@ class DQNBreakout(gym.Wrapper):
 
         total_reward = torch.tensor(total_reward).view(1,-1).float()
         total_reward = total_reward.to(self.device)
-
-        done = torch.tensor(done).view(1,-1).float()
-        done = done.to(self.device)
-
 
         return max_frame, total_reward, terminated, truncated, info
 

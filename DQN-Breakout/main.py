@@ -44,13 +44,9 @@ device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 # render_mode='human' opens a window so you can actually WATCH the agent play.
 # The original code used 'rgb_array' and never called render(), so nothing was shown.
-environment = DQNBreakout(device=device, render_mode='human')
+environment = DQNBreakout(device=device)
 
-#Random-action agent: pick a uniformly random action at every step.
-#This is the "frame skip = 4" random baseline -- one action is held for 4 frames
-#(handled inside DQNBreakout.step), exactly as a DQN agent would act, just with a
-#random policy instead of a learned one.
-NUM_EPISODES = 5
+NUM_ACTIONS = environment.action_space.n
 
 state, info = environment.reset()
 
@@ -64,9 +60,10 @@ agent = Agent(model=model,
               device=device,
               epsilon=1.0,
               num_actions_warmup=10000,
-              num_actions=4,
+              num_actions=NUM_ACTIONS,
               learning_rate=0.00001,
               memory_capacity=1000000,
               batch_size=64)
 
+agent.train(env = environment, epochs=200000)
 environment.close()

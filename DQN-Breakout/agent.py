@@ -21,7 +21,7 @@ class ReplayMemory:
     #transition is a tuple of all the previous actions
     def insert(self, transition):
         #Everything about the replay memory is stored on the cpu to save on gpu use
-        transition = [item.to('cpu') for item in transition]
+        transition = [item.to('cpu') if torch.is_tensor(item) else item for item in transition]
         if len(self.memory) < self.capacity:
             self.memory.append(transition)
         else:
@@ -63,6 +63,8 @@ class Agent:
         self.model.to(self.device)
         self.target_model.to(self.device)
         self.gamma = 0.99
+        self.num_actions=num_actions
+        #print(f"Agent num_actions = {self.num_actions}") This was just to check that num_actions was set correctly
         self.num_actions_warmup = num_actions_warmup
         self.optimizer = optim.Adam(self.model.parameters(), lr=learning_rate)
 
@@ -70,23 +72,35 @@ class Agent:
         print(f"Epsilon decay is {self.epsilon_decay}")
 
     def get_action(self, state):
+        # Defensive: if a (obs, info) tuple slipped through, just take the obs.
+        if isinstance(state, (tuple, list)):
+            state = state[0]
+
         if torch.rand(1) < self.epsilon:
-            return torch.randint(self.num_actions_warmup, (1,1))
+            return torch.randint(self.num_actions, (1, 1), device=self.device)
         else:
             action_values = self.model(state).detach()
-            return torch.argmax(action_values,dim=1,keepdim=True)
+            return torch.argmax(action_values, dim=1, keepdim=True)
 
     def train(self, env, epochs):
         stats = {'Returns': [], 'AvgReturn': [], 'EpsilonCheckpoint': []}
         plotter = LivePlot()
         for epoch in range(1,epochs+1):
-            state = env.reset()
+            state, info = env.reset()
             done = False
             ep_return = 0
             while not done:
                 action = self.get_action(state)
 
-                next_state, reward, done, info = env.step(action)
+                #This is to convert action to an int and make sure this is true
+                action_int = int(action.item())
+                assert 0 <= action_int < self.num_actions, (
+                    f"action {action_int} out of range [0, {self.num_actions})"
+                )
+
+                next_state, reward, terminated, truncated, info = env.step(action)
+                done = terminated or truncated
+                done = torch.tensor(done, dtype=torch.float32).view(1, -1).to(self.device)
 
                 self.memory.insert([state, action, reward, done, next_state])
 
@@ -95,10 +109,10 @@ class Agent:
                     #state, action, reward, done, next_state. The reason this is fine is that the model can read a number
                     #of episodes all together and gain the learning from them.
                     state_b, action_b, reward_b, done_b, next_state_b = self.memory.sample(self.batch_size)
-                    qsa_b = self.model(state_b).gather(1,action_b)
+                    qsa_b = self.model(state_b).gather(1,action_b.long())
                     next_qsa_b = self.target_model(next_state_b)
                     next_qsa_b = torch.max(next_qsa_b, dim=1, keepdim=True)[0]
-                    target_b = reward_b + ~done_b * self.gamma * next_qsa_b
+                    target_b = reward_b + (1.0 - done_b) * self.gamma * next_qsa_b
                     #Here we are comparing the models prediction for the value vs the value based off the rewards we set
                     loss = F.mse_loss(qsa_b, target_b)
                     self.model.zero_grad()
@@ -144,7 +158,7 @@ class Agent:
         return stats
 
     def test(self, env):
-        state = env.reset()
+        state, info = env.reset()
         done = False
         for _ in range(1000):
             #This is just so you can see what the model is doing

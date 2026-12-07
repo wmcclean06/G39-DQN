@@ -16,3 +16,7 @@ These issues were fixed and this is now included in the commit
 Prompt 3:
     I gave deepseek the stacktrace and the files after episode 3 
 The two issues it found was one that reset wasn't processing the frames and that seemingly there was an issue with x in model not being a tensor and the final one was that the value I was trying to print was actually two values
+
+Prompt 4:
+    I gave glm, z AI the stacktrace and the files after episode 6 halfway through
+The two issues it found were with how the state was used and with the num of actions having a bug that I don't fully understand but there are now a number of checks to make sure it is a sane number so from 1-4
