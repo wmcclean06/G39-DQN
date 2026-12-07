@@ -14,21 +14,24 @@ class LivePlot():
         self.epochs = 0
 
     def update_plot(self, stats):
-        self.data = stats['AvgReturns']
-        self.eps_data = stats['Epsilons']
+        #The agent writes 'AvgReturns' and 'EpsilonCheckpoint'; the old code read
+        #'Epsilons' (KeyError) and there was no guard, so the first call could crash.
+        self.data = stats.get('AvgReturns', [])
+        self.eps_data = stats.get('EpsilonCheckpoint', [])
 
         self.epochs = len(self.data)
+        if self.epochs == 0:
+            return  # nothing to plot yet (e.g. called before the first checkpoint)
 
         self.ax.clear()
         self.ax.set_xlim(0, self.epochs)
 
         self.ax.plot(self.data, 'b-', label='Returns')
-        self.ax.plot(self.eps_data, 'r-', label='Epsilons')
+        self.ax.plot(self.eps_data, 'r-', label='Epsilon')
         self.ax.legend(loc='upper left')
 
-        #Ensure the lots directory exists
-        if not os.path.exists('plots'):
-            os.makedirs('plots')
+        #Ensure the plots directory exists (exist_ok so a second call doesn't raise).
+        os.makedirs('plots', exist_ok=True)
 
         current_date =  datetime.now().strftime('%Y%m%d-%H%M%S')
 

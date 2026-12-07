@@ -12,15 +12,17 @@ class AtariNet(nn.Module):
         self.relu = nn.ReLU()
 
         #The values for the convolutional layers comes from the paper
-        self.conv1 = nn.Conv2d(1,32,kernel_size=(8,8),stride=(4,4))
+        #in_channels=4: the env now stacks 4 frames (FrameStackObservation) so the
+        #network sees motion. Was 1 (single frame -> no velocity signal).
+        self.conv1 = nn.Conv2d(4,32,kernel_size=(8,8),stride=(4,4))
         self.conv2 = nn.Conv2d(32,64,kernel_size=(4,4),stride=(2,2))
         self.conv3 = nn.Conv2d(64,64,kernel_size=(3,3),stride=(1,1))
 
         self.flatten = nn.Flatten()
 
-        #This is a layer that randomly drops out a number of the weights of the network, it is to add randomness so it
-        #doesn't get stuck in a valley of doom, p=0.2 means about 20% will be dropped
-        self.dropout = nn.Dropout(p=0.2)
+        #Dropout removed: it is not in the DQN paper (Mnih et al. 2015), and the online
+        #model was never toggled to eval(), so Dropout was also active during greedy
+        #action selection -- silently perturbing inference every step.
 
         #Technically you can run the convs through a formula to get 3136 how the person doing the videos advises is
         #Run your code with a random value and the error will tell you the correct number
@@ -47,15 +49,11 @@ class AtariNet(nn.Module):
         x = self.flatten(x) #Turns a multidimensional array into a flat array
 
         state_value = self.relu(self.state_value1(x))
-        state_value = self.dropout(state_value)
         state_value = self.relu(self.state_value2(state_value))
-        state_value = self.dropout(state_value)
         state_value = self.relu(self.state_value3(state_value))
 
         action_value = self.relu(self.action_value1(x))
-        action_value = self.dropout(action_value)
         action_value = self.relu(self.action_value2(action_value))
-        action_value = self.dropout(action_value)
         action_value = self.relu(self.action_value3(action_value))
 
         #This means we get one number for the state_value and for action value it seems there is an amount of leakage
@@ -64,13 +62,20 @@ class AtariNet(nn.Module):
         return output
 
     def save_the_model(self,weights_filename="models/latest_weights.pt"):
-        if not os.path.exists("models"):
-            os.mkdir("models")
+        #makedirs(exist_ok=True) so it works even if "models/" already exists (os.mkdir
+        #raised FileExistsError on the second save) or a parent is missing.
+        os.makedirs(os.path.dirname(weights_filename) or ".", exist_ok=True)
         torch.save(self.state_dict(),weights_filename)
 
     def load_the_model(self,weights_filename="models/latest_weights.pt"):
         try:
-            self.load_state_dict(torch.load(weights_filename))
-            print("Successfully loaded Model file ".format(weights_filename))
-        except:
-            print("Failed to load Model file".format(weights_filename))
+            #map_location='cpu' so a checkpoint saved on a GPU box loads on a CPU-only
+            #box; the caller moves the model to its device afterwards.
+            state = torch.load(weights_filename, map_location='cpu')
+            self.load_state_dict(state)
+            print(f"Successfully loaded model file: {weights_filename}")
+        except Exception as e:
+            #Don't swallow KeyboardInterrupt / SystemExit, and actually report the cause
+            #(the old bare `except:` + ".format()" on a placeholder-less string printed
+            #a useless fixed message and never even showed the filename).
+            print(f"Failed to load model file {weights_filename}: {e.__class__.__name__}: {e}")

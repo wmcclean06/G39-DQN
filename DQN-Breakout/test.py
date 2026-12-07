@@ -1,4 +1,5 @@
 import os
+import random
 import gymnasium as gym
 import numpy as np
 from PIL import Image
@@ -42,15 +43,28 @@ os.environ['KMP_DUPLICATE_LIB_OK']='True'
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
+#Reproducibility for the test rollout.
+SEED = 42
+random.seed(SEED)
+np.random.seed(SEED)
+torch.manual_seed(SEED)
+torch.cuda.manual_seed_all(SEED)
+
 # render_mode='human' opens a window so you can actually WATCH the agent play.
 # The original code used 'rgb_array' and never called render(), so nothing was shown.
 environment = DQNBreakout(device=device,render_mode='human')
+environment.action_space.seed(SEED)
 
 NUM_ACTIONS = environment.action_space.n
 
-state, info = environment.reset()
+state, info = environment.reset(seed=SEED)
+s, _ = environment.reset()
+print("reset obs:", s.shape, s.dtype)
+s2, *_ = environment.step(0)
+print("step obs :", s2.shape, s2.dtype)
 
-model = AtariNet(num_actions=4)
+#Was hardcoded num_actions=4; use NUM_ACTIONS so a different game/ROM just works.
+model = AtariNet(num_actions=NUM_ACTIONS)
 
 model = model.to(device)
 
@@ -61,7 +75,7 @@ agent = Agent(model=model,
               epsilon=0.05,
               num_actions_warmup=10000,
               num_actions=NUM_ACTIONS,
-              learning_rate=0.00001,
+              learning_rate=0.00025,        # DQN paper value; was 1e-5
               memory_capacity=1000000,
               batch_size=64)
 

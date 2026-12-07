@@ -1,9 +1,5 @@
 #This is the custom gym environment
-import collections
 import gymnasium as gym
-import numpy as np
-import cv2
-from PIL import Image
 import torch
 import ale_py
 
@@ -20,10 +16,11 @@ import ale_py
 #  - grayscale + downsample to 84x84
 #  - stack the last 4 processed frames
 #
-#BUG FIX: the original code passed frame_skip=4 to AtariPreprocessing AND then looped 4
-#times inside step(), so every agent step advanced 16 ALE frames instead of 4.
-#AtariPreprocessing now gets frame_skip=1 (it only does grayscale+resize+noop), and the
-#frame-skip + max-pool is done here, exactly as the paper describes.
+#Frame-skip is delegated to AtariPreprocessing(frame_skip=4), which performs the k=4
+#repeat + 2-frame max-pool in a single C-level call inside Gymnasium instead of a
+#Python loop in step(). FrameStackObservation(4) stacks the last 4 processed frames so
+#the network sees motion. This wrapper then only adds life-loss reward shaping on top of
+#the already-processed (grayscale, 84x84, max-pooled, 4-frame-stacked) observation.
 
 
 
@@ -32,88 +29,71 @@ class DQNBreakout(gym.Wrapper):
     def __init__(self, render_mode='rgb_array', frame_skip=4,device='cpu'):
         gym.register_envs(ale_py)
         env = gym.make("ALE/Breakout-v5", frameskip=1, render_mode=render_mode)
-        #Create environment, disable built-in frame skipping (frameskip=1) so the
-        #frame-skip below is the ONLY one applied -- matches the DQN paper (k = 4).
+        #Base env does 1 ALE frame per step (frameskip=1). AtariPreprocessing then does
+        #the DQN paper's k=4 frame-skip + 2-frame max-pool natively, so we do NOT loop
+        #in step() -- one env.step here advances exactly 4 ALE frames.
         env = gym.wrappers.AtariPreprocessing(
             env,
-            frame_skip=1,                 # <-- FIX: no skipping here; the wrapper does it
+            frame_skip=frame_skip,        # native k=4 skip + max-pool (DQN paper)
             screen_size=84,
             scale_obs=False,
         )
+        #Stack the last 4 processed frames so the network can see motion (ball velocity).
+        #The header comment claimed this all along but the original code never did it.
+        #Output goes from (84,84) to (4,84,84); conv1 is bumped to in_channels=4 to match.
+        #Gymnasium 1.0+ FrameStackObservation signature is (env, stack_size, *, padding_type);
+        #there is NO `lazy` kwarg (LazyFrames/lz4 were removed), and the wrapped obs is a
+        #plain ndarray, so torch.as_tensor handles it directly in process_observation.
+        env = gym.wrappers.FrameStackObservation(env, stack_size=4)
 
         super().__init__(env)
-
-        #This is arbitrary you can make it bigger or smaller, but the paper they are building off mentions this number
-        self.image_shape = (84,84)
-
         self.device = device
-
         self.frame_skip = frame_skip
-        self.frame_buffer = collections.deque(maxlen=2) # last 2 frames for max-pool
         self.lives = env.unwrapped.ale.lives()
 
     def reset(self, **kwargs):
-        #This is us clearing the frame buffer so we start on a blank slate
-        self.frame_buffer.clear()
-        #This is reseting all the variables we need from the environment so we don't remember something from the previous ep
+        #AtariPreprocessing.reset already returns the max-pooled, grayscale, 84x84 obs,
+        #so we only need to wrap it as a tensor and reset the life counter.
         obs, info = self.env.reset(**kwargs)
-        # fill the buffer so max-pool over 2 frames works on the very first step
-        for _ in range(self.frame_buffer.maxlen):
-            self.frame_buffer.append(obs)
         #This is reseting lives
         self.lives = self.env.unwrapped.ale.lives()
         #This is now processing the observation so the frame buffer is the same as the one output by step
-        processed = self.process_observation(np.max(np.stack(self.frame_buffer), axis=0))
+        processed = self.process_observation(obs)
         return processed, info
 
     def step(self, action):
-        total_reward = 0
-        terminated = truncated = False
-        #Frame-skip: repeat the chosen action for `frame_skip` (4) consecutive frames,
-        #exactly as in the DQN paper. AtariPreprocessing no longer skips, so this is
-        #the only place skipping happens (previously it was applied twice -> 16 frames/step).
-        for i in range(self.frame_skip):
-            observation, reward, terminated, truncated, info = self.env.step(action)
-            # In the context of Breakout specifically An episode is one full game
-            # terminated: indicates the episode has truly ended (e.g., the agent died, won, etc.)
-            # truncated: indicates the episode was forcibly interrupted due to a time limit or other external
-            done = terminated or truncated
+        #AtariPreprocessing does the k=4 frame-skip and 2-frame max-pool in one C-level
+        #call, so a single env.step here advances exactly 4 ALE frames and returns the
+        #already-processed (grayscale, 84x84, max-pooled) observation. No Python loop.
+        prev_lives = self.lives
+        observation, reward, terminated, truncated, info = self.env.step(action)
+        # In the context of Breakout specifically An episode is one full game
+        # terminated: indicates the episode has truly ended (e.g., the agent died, won, etc.)
+        # truncated: indicates the episode was forcibly interrupted due to a time limit or other external
 
-            total_reward += reward
+        #Life-loss reward shaping: subtract 1 per life lost during the skipped frames.
+        #With the loop gone we compare lives before/after the single AtariPreprocessing
+        #step instead of checking each frame. The number 1 was chosen as it would mean
+        #that losing a life is the same as a single score.
+        current_lives = self.env.unwrapped.ale.lives()
+        lives_lost = prev_lives - current_lives
+        if lives_lost > 0:
+            reward = reward - lives_lost
+        self.lives = current_lives
 
-            current_lives = self.env.unwrapped.ale.lives()
-
-
-            # The number 1 was chosen as it would mean that losing a life is the same as a single score
-            if current_lives < self.lives:
-                total_reward = total_reward-1
-                self.lives = current_lives
-
-            self.frame_buffer.append(observation)
-            if done:
-                break
-
-        #Max over the last 2 frames to remove Atari flickering (DQN paper, section 3).
-        max_frame = np.max(np.stack(self.frame_buffer), axis=0)
-        max_frame = self.process_observation(max_frame)
+        max_frame = self.process_observation(observation)
         max_frame = max_frame.to(self.device)
 
-        total_reward = torch.tensor(total_reward).view(1,-1).float()
+        total_reward = torch.tensor(reward).view(1,-1).float()
         total_reward = total_reward.to(self.device)
 
         return max_frame, total_reward, terminated, truncated, info
 
     def process_observation(self, observation):
-
-        img = Image.fromarray(observation)
-        img = img.resize(self.image_shape)
-        img = img.convert("L") # This is now handling the greyscale
-        img = np.array(img)
-        img = torch.from_numpy(img).float()
-        img = img.unsqueeze(0) #This is done poorly and there is probably a better way of doing it
-        img = img.unsqueeze(0)
-        img = img / 255 # This is to make all of the values between 0 and 1
-
-        img = img.to(self.device)
-
-        return img
+        #Input is a (4, 84, 84) uint8 stack of 4 grayscale frames coming straight out of
+        #FrameStackObservation -- already grayscale, already 84x84, already channel-led.
+        #So we just tensorize + normalize to [0,1] -> (4, 84, 84). No cvtColor (would
+        #crash on grayscale, verified), no resize (no-op), no unsqueeze (channel dim
+        #already present). The agent adds the batch dim; ReplayMemory stacks into (B,4,84,84).
+        img = torch.as_tensor(observation).float() / 255.0
+        return img.to(self.device)
