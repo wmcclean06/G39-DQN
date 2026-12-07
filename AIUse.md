@@ -33,3 +33,7 @@ Prompt 7:
     I asked z AI in a number of prompts to make the project faster as this was a copy of code from 3 years ago
 The biggest issue with this is that it worked but the agent went a bit to far with the prompt, so I have now made a new branch. I didn't go through the changes with a fine tooth comb but I got the code working and the speed-up was about 2 mins which is substantial, and we can use the results from both versions of the model.
 The TLDR is that AI sped up the 10 epoch length from 6 mins to 4 mins but how I don't understand
+
+Prompt 8:
+    I asked Deep seek to update the code for space invaders
+This update was quite easy as I have been trying to make the code modular
