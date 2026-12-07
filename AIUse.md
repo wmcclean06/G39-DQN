@@ -24,3 +24,7 @@ The two issues it found were with how the state was used and with the num of act
 Prompt 5:
     I asked glm, z AI to update the agent code to include the time elapsed in the epochs
 It did this without an error
+
+Prompt 6:
+    I asked deepseek by handing it the method what I was doing wrong for the test method
+It then gave me code which would run and the test.py lets you look at the model and how it actually runs

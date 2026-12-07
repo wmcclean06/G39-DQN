@@ -181,6 +181,16 @@ class Agent:
         state, info = env.reset()
         done = False
         for _ in range(1000):
-            #This is just so you can see what the model is doing
+            # Let you watch it play
             time.sleep(0.01)
+
             action = self.get_action(state)
+            action_int = int(action.item())
+
+            next_state, reward, terminated, truncated, info = env.step(action_int)
+            done = terminated or truncated
+
+            state = next_state
+
+            if done:
+                state, info = env.reset()  # start a new episode and keep going
