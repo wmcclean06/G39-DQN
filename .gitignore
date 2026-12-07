@@ -28,3 +28,6 @@ logs/
 # Environment — never commit credentials
 .env
 application-local.properties
+
+# Training outputs
+runs/
