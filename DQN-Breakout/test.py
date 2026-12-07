@@ -58,7 +58,7 @@ model.load_the_model()
 
 agent = Agent(model=model,
               device=device,
-              epsilon=1.0,
+              epsilon=0.05,
               num_actions_warmup=10000,
               num_actions=NUM_ACTIONS,
               learning_rate=0.00001,

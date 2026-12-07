@@ -143,7 +143,7 @@ class Agent:
                 #This is just zooming in on the last 100
                 average_return = np.mean(stats['Returns'][-100:])
 
-                stats['AvgReturn'].append(average_return)
+                stats['AvgReturns'].append(average_return)
                 #This was useful to know from the authors experience
                 stats['EpsilonCheckpoint'].append(self.epsilon)
 
