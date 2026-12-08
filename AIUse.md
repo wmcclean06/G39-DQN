@@ -33,3 +33,7 @@ Prompt 7:
     "I want to take the code currently in the repo for breakout and both move it into the main jupyter notebook and also adapt it to space invaders. If there are any issues which would make the notebook unable to run or improvements you would suggest then apply those also. Any code changes should be commented in an informative manner. My goal is to obtain results for our final report."
     This produced a notebook which I made a new branch for, that had many changes and additions which needed to be reviewed.
     We then discussed using this as a comparison to the other two notebook implementations to see which one would perform the best.
+
+Prompt 8:
+    I asked claude to prepare a new notebook that takes the code from main with minimal changes to run it alongside williams branch and kaidens branch to compare the three notebooks. I also asked it to write a comparison notebook and a double dqn version of williams branch.
+    The generated notebooks were ran overnight in order to generate results and compare their implementations to learn what would be most effective for us to move forward with. 
