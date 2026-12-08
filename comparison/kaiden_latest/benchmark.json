@@ -1,0 +1,9 @@
+{
+  "implementation": "Kaiden (latest)",
+  "device": "cuda",
+  "train_sps": 84.6016267691483,
+  "updates_per_step": 1.0,
+  "batch_size": 64,
+  "bytes_per_transition": 14128,
+  "peak_gpu_mb": 217.6953125
+}
