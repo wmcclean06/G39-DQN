@@ -37,3 +37,7 @@ Prompt 7:
 Prompt 8:
     I asked claude to prepare a new notebook that takes the code from main with minimal changes to run it alongside williams branch and kaidens branch to compare the three notebooks. I also asked it to write a comparison notebook and a double dqn version of williams branch.
     The generated notebooks were ran overnight in order to generate results and compare their implementations to learn what would be most effective for us to move forward with. 
+
+Prompt 9:
+    I asked claude to fix the epsilon exploration rate in the original and Kaiden notebooks from falling too slowly.
+    This was then used to run both of these notebooks overnight with their step counts increased to 1.25 million, alongside the main notebook again with a different seed for comparison.
