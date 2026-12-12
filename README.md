@@ -5,8 +5,7 @@ We have to submit a Jupyter notebook with extensively commented code. Code cell 
 Report Link: https://ulcampus-my.sharepoint.com/:w:/r/personal/23390794_studentmail_ul_ie/Documents/DQN.docx?d=wc71327c77a634e37afb3dde707a579d7&csf=1&web=1&e=FVwYbd
 
 ---
-We have chosen to do this project on Asteroids the Atari game
-![Atari Game Asteroids](Images\Atari.jpeg)
+We have chosen to do this project on the Atari game Space Invaders.
 
 ---
 
